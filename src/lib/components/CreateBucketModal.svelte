@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Button } from 'flowbite-svelte';
+  import Modal from './Modal.svelte';
 
   let {
     open = $bindable(false),
@@ -18,7 +18,7 @@
   const BUCKET_NAME_REGEX = /^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$/;
   const CONSECUTIVE_PERIODS = /\.\./;
 
-  let validationError = $derived(() => {
+  let validationError = $derived.by(() => {
     if (!touched || !bucketName) return '';
     if (bucketName.length < 3) return 'Bucket name must be at least 3 characters';
     if (bucketName.length > 63) return 'Bucket name must be at most 63 characters';
@@ -28,7 +28,7 @@
     return '';
   });
 
-  let isValid = $derived(bucketName.length >= 3 && !validationError());
+  let isValid = $derived(bucketName.length >= 3 && !validationError);
 
   function handleObjectLockingToggle() {
     objectLocking = !objectLocking;
@@ -74,8 +74,8 @@
         oninput={() => { touched = true; }}
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 dark:focus:border-primary-500 dark:focus:ring-primary-500"
       />
-      {#if validationError()}
-        <p class="mt-1 text-sm text-red-600 dark:text-red-400">{validationError()}</p>
+      {#if validationError}
+        <p class="mt-1 text-sm text-red-600 dark:text-red-400">{validationError}</p>
       {/if}
 
       <button
@@ -141,12 +141,12 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-end gap-2">
-      <Button color="alternative" onclick={handleCancel}>
+      <button type="button" class="btn btn-alt" onclick={handleCancel}>
         Cancel
-      </Button>
-      <Button onclick={handleSubmit} disabled={!isValid} class="bg-primary-600 hover:bg-primary-700 text-white">
+      </button>
+      <button type="button" class="btn btn-primary" onclick={handleSubmit} disabled={!isValid}>
         Create Bucket
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

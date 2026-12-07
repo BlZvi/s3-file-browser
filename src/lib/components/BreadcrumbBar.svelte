@@ -35,7 +35,7 @@
     toggleBookmark(bucket, prefix);
   }
 
-  let segments = $derived(() => {
+  let segments = $derived.by(() => {
     if (!prefix) return [];
     const parts = prefix.split('/').filter(Boolean);
     return parts.map((part, i) => ({
@@ -44,7 +44,7 @@
     }));
   });
 
-  let formattedDate = $derived(() => {
+  let formattedDate = $derived.by(() => {
     if (!creationDate) return '';
     try {
       return new Date(creationDate).toLocaleDateString(undefined, {
@@ -115,10 +115,10 @@
         {bucket}
       </button>
 
-      {#each segments() as segment, i}
+      {#each segments as segment, i}
         <span class="text-gray-300 dark:text-gray-600 font-mono text-base shrink-0">/</span>
 
-        {#if i === segments().length - 1}
+        {#if i === segments.length - 1}
           <span class="font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-md cursor-default truncate">
             {segment.name}
           </span>

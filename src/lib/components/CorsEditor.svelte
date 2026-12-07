@@ -42,7 +42,7 @@
     newExposeHeaders = {};
   });
 
-  let isDirty = $derived(() => {
+  let isDirty = $derived.by(() => {
     return JSON.stringify(editRules) !== originalSnapshot;
   });
 
@@ -453,9 +453,9 @@
 
   <!-- Action buttons -->
   <div class="flex flex-col gap-2 mt-1">
-    {#if isDirty() || editRules.length > 0}
+    {#if isDirty || editRules.length > 0}
       <div class="flex gap-2">
-        {#if isDirty()}
+        {#if isDirty}
           <button
             onclick={handleSave}
             disabled={saving}

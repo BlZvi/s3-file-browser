@@ -11,6 +11,9 @@ export interface SessionPayload {
 
 const DEFAULT_SECRETS = ['default-dev-secret-change-in-prod!!', 'change-me-in-production'];
 
+let cachedSecret: string | undefined;
+let cachedKey: Buffer | undefined;
+
 function getSecretKey(): Buffer {
 	const secret = process.env.SESSION_SECRET || 'default-dev-secret-change-in-prod!!';
 
@@ -20,8 +23,12 @@ function getSecretKey(): Buffer {
 		);
 	}
 
-	// Derive a 32-byte key from the secret
-	return crypto.createHash('sha256').update(secret).digest();
+	// Derive a 32-byte key from the secret (memoized — runs on every request)
+	if (secret !== cachedSecret) {
+		cachedKey = crypto.createHash('sha256').update(secret).digest();
+		cachedSecret = secret;
+	}
+	return cachedKey!;
 }
 
 export function encryptSession(payload: SessionPayload): string {

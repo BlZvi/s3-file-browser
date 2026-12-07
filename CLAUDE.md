@@ -60,7 +60,8 @@ The hook populates `event.locals.credentials` / `event.locals.user` (typed in `s
 
 - **Svelte 5 runes** throughout — use `$state`/`$derived`/`$props`, not Svelte 4 stores or `export let`.
 - **Indentation is tabs** in `.ts` files, 2 spaces in `.svelte` files — match the file you're editing.
-- UI uses **flowbite-svelte** components + Tailwind v4 (via `@tailwindcss/vite`).
+- UI is plain Svelte + Tailwind v4 (via `@tailwindcss/vite`) — no component library. Use the `btn`/`input`/`label` classes in `app.css`, `Modal.svelte`, and `Icon.svelte` (inline SVG paths; add new icons there).
+- All npm packages are `devDependencies`: adapter-node bundles them into `build/`, so the runtime image ships no `node_modules`. Keep it that way.
 - New S3-backed features generally need: a function in `s3.ts` (+ its export entry), an API route under `src/routes/api/s3/`, an e2e API spec, and UI wiring. Mirror an existing feature (e.g. tags or CORS) end-to-end.
 - Errors returned to clients are generic strings; detailed errors go to `console.error` only.
 

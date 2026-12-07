@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Modal, Button, Input, Label, Select } from 'flowbite-svelte';
-  import { ClipboardOutline, CheckOutline } from 'flowbite-svelte-icons';
+  import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
 
   let {
@@ -75,29 +75,33 @@
   });
 </script>
 
-<Modal title="Share File" bind:open size="md" class="backdrop-blur-sm rounded-xl">
+<Modal title="Share File" bind:open size="md">
   <div class="space-y-4">
     <p class="text-sm text-slate-600 dark:text-slate-400">
       Generate a temporary download link for: <strong class="text-slate-900 dark:text-white font-mono">{fileKey}</strong>
     </p>
 
     <div>
-      <Label for="expiry" class="mb-2">Link expires in</Label>
-      <Select id="expiry" bind:value={expiresIn} items={expiryOptions} />
+      <label for="expiry" class="label">Link expires in</label>
+      <select class="input" id="expiry" bind:value={expiresIn}>
+        {#each expiryOptions as opt}
+          <option value={opt.value}>{opt.name}</option>
+        {/each}
+      </select>
     </div>
 
     {#if generatedUrl}
       <div>
-        <Label class="mb-2">Share URL</Label>
+        <span class="label">Share URL</span>
         <div class="flex gap-2">
-          <Input type="text" value={generatedUrl} readonly class="flex-1 font-mono text-xs" />
-          <Button color="light" onclick={copyToClipboard}>
+          <input class="input flex-1 font-mono text-xs" type="text" value={generatedUrl} readonly aria-label="Share URL" />
+          <button type="button" class="btn btn-light" onclick={copyToClipboard}>
             {#if copied}
-              <CheckOutline class="h-4 w-4 text-emerald-500" />
+              <Icon name="check" class="h-4 w-4 text-emerald-500" />
             {:else}
-              <ClipboardOutline class="h-4 w-4" />
+              <Icon name="clipboard" class="h-4 w-4" />
             {/if}
-          </Button>
+          </button>
         </div>
       </div>
     {/if}
@@ -105,10 +109,10 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-end gap-2">
-      <Button color="alternative" onclick={() => { open = false; }}>Close</Button>
-      <Button onclick={generateLink} disabled={loading} class="bg-primary-600 hover:bg-primary-700 text-white">
+      <button type="button" class="btn btn-alt" onclick={() => { open = false; }}>Close</button>
+      <button type="button" class="btn btn-primary" onclick={generateLink} disabled={loading}>
         {loading ? 'Generating...' : generatedUrl ? 'Regenerate' : 'Generate Link'}
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

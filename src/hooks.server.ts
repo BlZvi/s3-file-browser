@@ -60,7 +60,7 @@ function buildCSP(s3Endpoint?: string): string {
 	const imgSrc = origin
 		? `img-src 'self' data: blob: ${origin}`
 		: "img-src 'self' data: blob:";
-	return `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; ${imgSrc}; ${connectSrc}; font-src 'self' https://fonts.gstatic.com`;
+	return `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; ${imgSrc}; ${connectSrc}; font-src 'self'`;
 }
 
 function addSecurityHeaders(response: Response, s3Endpoint?: string): Response {

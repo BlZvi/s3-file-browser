@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Modal, Button } from 'flowbite-svelte';
-  import { UploadOutline, CloseOutline } from 'flowbite-svelte-icons';
+  import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
 
   let {
     open = $bindable(false),
@@ -82,7 +82,7 @@
     tabindex="0"
   >
     <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full {dragOver ? 'bg-primary-100 dark:bg-primary-900/40' : 'bg-gray-100 dark:bg-gray-600'}">
-      <UploadOutline class="h-6 w-6 {dragOver ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400 dark:text-gray-300'}" />
+      <Icon name="upload" class="h-6 w-6 {dragOver ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400 dark:text-gray-300'}" />
     </div>
     <p class="mb-1 text-sm text-gray-600 dark:text-gray-300">
       <span class="font-semibold text-primary-600 dark:text-primary-400">Click to upload</span> or drag and drop
@@ -110,7 +110,7 @@
               onclick={() => removeFile(i)}
               class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-600 dark:hover:text-red-400 transition-colors"
             >
-              <CloseOutline class="h-4 w-4" />
+              <Icon name="close" class="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -120,12 +120,12 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-end gap-2">
-      <Button color="alternative" onclick={cancel}>
+      <button type="button" class="btn btn-alt" onclick={cancel}>
         Cancel
-      </Button>
-      <Button onclick={submitFiles} disabled={files.length === 0} class="bg-primary-600 hover:bg-primary-700 text-white">
+      </button>
+      <button type="button" class="btn btn-primary" onclick={submitFiles} disabled={files.length === 0}>
         Upload {files.length} file{files.length !== 1 ? 's' : ''}
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

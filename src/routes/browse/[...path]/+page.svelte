@@ -115,7 +115,10 @@
   // Filter objects by search query (client-side filter mode)
   let filteredObjects = $derived(
     searchQuery && searchMode === 'filter'
-      ? objects.filter((o) => o.name.toLowerCase().includes(searchQuery.toLowerCase()))
+      ? (() => {
+          const q = searchQuery.toLowerCase();
+          return objects.filter((o) => o.name.toLowerCase().includes(q));
+        })()
       : objects
   );
 
@@ -184,10 +187,11 @@
 
   onMount(async () => {
     try {
-      // Fetch auth mode for UI adjustments
+      // Session info and bucket list are independent — fetch in parallel.
+      const sessionReq = fetch('/api/auth/session').then((r) => r.json()).catch(() => null);
+      const bucketsReq = fetch('/api/s3/buckets');
       try {
-        const sessionRes = await fetch('/api/auth/session');
-        const sessionData = await sessionRes.json();
+        const sessionData = await sessionReq;
         if (sessionData.mode === 'fixed' || sessionData.mode === 'manual' || sessionData.mode === 'oidc') {
           authMode = sessionData.mode;
         }
@@ -202,7 +206,7 @@
         // Non-critical — default to manual
       }
 
-      const res = await fetch('/api/s3/buckets');
+      const res = await bucketsReq;
       if (res.status === 401) { goto('/'); return; }
       const data = await res.json();
       buckets = data.buckets || [];
@@ -273,7 +277,8 @@
       if (!res.ok) throw new Error('Failed to load more objects');
       const data: BrowseResult = await res.json();
       // Append new objects, avoiding duplicates by key
-      objects = [...objects, ...data.objects.filter((o) => !objects.some((existing) => existing.key === o.key))];
+      const seen = new Set(objects.map((o) => o.key));
+      objects = objects.concat(data.objects.filter((o) => !seen.has(o.key)));
       continuationToken = data.continuationToken;
       isTruncated = data.isTruncated;
     } catch (err) {
@@ -1180,7 +1185,6 @@
               onnavigate={navigateToPrefix}
               ondownload={handleDownload}
               ondelete={handleDelete}
-              onpresign={handlePresign}
               onselect={handleSelect}
               oncontextmenu={handleContextMenu}
               onbulkdownload={handleBulkDownload}

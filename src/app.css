@@ -1,12 +1,5 @@
 @import 'tailwindcss';
 
-/* Tailwind v4 ignores node_modules during automatic content detection, so the
-   utility classes baked into flowbite-svelte's components (e.g. `sr-only` for
-   the modal close-button label, close-button sizing) are never generated.
-   Without this, the modal "Close" label renders as visible oversized text and
-   the X loses its layout. Scan the library so its classes are emitted. */
-@source '../node_modules/flowbite-svelte/dist';
-
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -42,8 +35,8 @@
   --color-on-error: #FFFFFF;
   --color-on-error-container: #93000A;
 
-  /* Font family */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  /* System font stack — no web-font download */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
 
@@ -54,20 +47,12 @@ html {
 
 body {
   @apply bg-surface text-on-surface-variant dark:bg-gray-900 dark:text-gray-300;
-  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   font-size: 14px;
   line-height: 20px;
 }
 
 h1, h2, h3, h4, h5, h6 {
   @apply text-on-surface dark:text-gray-50;
-}
-
-/* Smooth transitions for dark mode */
-*, *::before, *::after {
-  transition-property: background-color, border-color;
-  transition-duration: 150ms;
-  transition-timing-function: ease-in-out;
 }
 
 /* Scrollbar styling */
@@ -88,11 +73,34 @@ h1, h2, h3, h4, h5, h6 {
   @apply bg-outline dark:bg-gray-500;
 }
 
-/* Checkbox styling — blue theme instead of default black */
 input[type="checkbox"] {
-  @apply rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-blue-600 focus:ring-blue-500 focus:ring-2 focus:ring-offset-0 cursor-pointer;
+  @apply h-4 w-4 cursor-pointer accent-blue-600;
 }
 
-input[type="checkbox"]:checked {
-  @apply bg-blue-600 border-blue-600;
+/* Minimal form primitives (replace the former component library) */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-xs {
+    @apply px-2 py-1 text-xs;
+  }
+  .btn-primary {
+    @apply bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-300 dark:bg-primary-500 dark:hover:bg-primary-600 dark:focus:ring-primary-800;
+  }
+  .btn-alt {
+    @apply border border-gray-200 bg-white text-gray-900 hover:bg-gray-100 hover:text-primary-700 focus:ring-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700;
+  }
+  .btn-light {
+    @apply border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 focus:ring-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-gray-700;
+  }
+  .btn-red {
+    @apply bg-red-700 text-white hover:bg-red-800 focus:ring-red-300 dark:bg-red-600 dark:hover:bg-red-700 dark:focus:ring-red-900;
+  }
+  .label {
+    @apply mb-2 block text-sm font-medium text-gray-900 dark:text-white;
+  }
+  .input {
+    @apply block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400;
+  }
 }

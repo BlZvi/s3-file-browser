@@ -104,7 +104,8 @@ The minimum IAM policy required for single-bucket mode:
 - Search (recursive), version history, object tagging
 - Bucket management, CORS editor, retention policies
 - Bookmarks, dark mode, keyboard shortcuts (command palette)
-- ~50MB Docker image (Node 22 Alpine, multi-stage build)
+- Small Docker image: Node 22 Alpine + one self-contained `build/` directory (all dependencies bundled, no `node_modules` at runtime)
+- No UI component library or web fonts: ~120 KB gzipped client JS+CSS total
 
 ## API Routes
 

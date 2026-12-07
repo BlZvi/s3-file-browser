@@ -41,7 +41,7 @@
   ]);
 
   // Overall progress percentage
-  let overallProgress = $derived(() => {
+  let overallProgress = $derived.by(() => {
     if (totalFiles === 0) return 0;
     let total = 0;
     for (const f of files) {
@@ -98,11 +98,11 @@
             <span class="text-sm font-bold text-gray-900 dark:text-white">
               Uploading {totalFiles} file{totalFiles !== 1 ? 's' : ''}...
             </span>
-            <span class="font-mono text-[11px] text-gray-500 dark:text-gray-400">{overallProgress()}%</span>
+            <span class="font-mono text-[11px] text-gray-500 dark:text-gray-400">{overallProgress}%</span>
           </div>
           <!-- Progress bar -->
           <div class="w-full bg-gray-200 dark:bg-gray-600 h-1.5 rounded-full overflow-hidden">
-            <div class="bg-blue-600 h-full rounded-full transition-all duration-300" style="width: {overallProgress()}%"></div>
+            <div class="bg-blue-600 h-full rounded-full transition-all duration-300" style="width: {overallProgress}%"></div>
           </div>
           {#if currentFile}
             <span class="text-[11px] text-gray-500 dark:text-gray-400 truncate">{currentFile.name}</span>

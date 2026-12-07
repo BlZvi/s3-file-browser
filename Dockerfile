@@ -2,36 +2,23 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
 COPY package.json package-lock.json ./
-
-# Install all dependencies (including dev)
 RUN npm ci
 
-# Copy source code
 COPY . .
-
-# Build the application
 RUN npm run build
 
-# Production stage
+# Runtime: the build is fully bundled (adapter-node inlines all devDependencies),
+# so the image needs only Node and ./build — no node_modules, no npm install.
 FROM node:22-alpine
 
 WORKDIR /app
 
-# Copy built output and package files
 COPY --chown=node:node --from=builder /app/build ./build
 COPY --chown=node:node --from=builder /app/package.json ./package.json
-COPY --chown=node:node --from=builder /app/package-lock.json ./package-lock.json
 
-# Install production dependencies only
-RUN npm ci --omit=dev
-RUN chown -R node:node node_modules
-
-# Expose port
 EXPOSE 3000
 
-# Environment variables
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOST=0.0.0.0
@@ -54,5 +41,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 
 USER node
 
-# Start the server
 CMD ["node", "build"]

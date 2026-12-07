@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Modal, Button } from 'flowbite-svelte';
-  import { ExclamationCircleOutline, FolderSolid } from 'flowbite-svelte-icons';
+  import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
 
   let {
@@ -67,7 +67,7 @@
 <Modal bind:open size="sm" title="Confirm Delete">
   <div class="text-center">
     <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-      <ExclamationCircleOutline class="h-8 w-8 text-red-500 dark:text-red-400" />
+      <Icon name="exclamation-circle" class="h-8 w-8 text-red-500 dark:text-red-400" />
     </div>
     <h3 class="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
       {title}
@@ -87,7 +87,7 @@
         {#each keys as key}
           <li class="flex items-center gap-2 rounded-md bg-gray-50 px-3 py-1.5 dark:bg-gray-700/50">
             {#if isFolderKey(key)}
-              <FolderSolid class="h-4 w-4 flex-shrink-0 text-amber-400" />
+              <Icon name="folder" class="h-4 w-4 flex-shrink-0 text-amber-400" />
             {/if}
             <span class="truncate">{isFolderKey(key) ? key : `• ${key}`}</span>
           </li>
@@ -102,10 +102,10 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-center gap-3">
-      <Button color="alternative" onclick={() => { open = false; }}>Cancel</Button>
-      <Button color="red" onclick={handleDelete} disabled={loading}>
+      <button type="button" class="btn btn-alt" onclick={() => { open = false; }}>Cancel</button>
+      <button type="button" class="btn btn-red" onclick={handleDelete} disabled={loading}>
         {loading ? 'Deleting...' : 'Delete'}
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

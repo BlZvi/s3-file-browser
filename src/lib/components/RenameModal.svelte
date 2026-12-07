@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Button, Label, Input } from 'flowbite-svelte';
+  import Modal from './Modal.svelte';
 
   let {
     open = $bindable(false),
@@ -80,8 +80,8 @@
 <Modal title="Rename" bind:open size="sm">
   <form onsubmit={handleSubmit}>
     <div class="mb-4">
-      <Label for="renameName" class="mb-2">New Name</Label>
-      <Input
+      <label for="renameName" class="label">New Name</label>
+      <input class="input" bind:this={inputEl}
         id="renameName"
         type="text"
         placeholder="Enter new name"
@@ -97,12 +97,12 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-end gap-2">
-      <Button color="alternative" onclick={() => { open = false; error = ''; }}>
+      <button type="button" class="btn btn-alt" onclick={() => { open = false; error = ''; }}>
         Cancel
-      </Button>
-      <Button onclick={handleSubmit} disabled={!newName.trim() || !!validate(newName)} class="bg-primary-600 hover:bg-primary-700 text-white">
+      </button>
+      <button type="button" class="btn btn-primary" onclick={handleSubmit} disabled={!newName.trim() || !!validate(newName)}>
         Rename
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

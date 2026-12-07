@@ -28,7 +28,7 @@
   let tagCount = $derived(entries.length);
   let atMax = $derived(tagCount >= maxTags);
 
-  let isDirty = $derived(() => {
+  let isDirty = $derived.by(() => {
     const current: Record<string, string> = {};
     for (const e of entries) {
       if (e.key.trim()) current[e.key.trim()] = e.value;
@@ -159,7 +159,7 @@
   {/if}
 
   <!-- Save button -->
-  {#if !readonly && isDirty()}
+  {#if !readonly && isDirty}
     <button
       onclick={handleSave}
       disabled={saving}

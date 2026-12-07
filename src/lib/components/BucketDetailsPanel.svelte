@@ -129,7 +129,7 @@
     }
   }
 
-  let versioningColor = $derived(() => {
+  let versioningColor = $derived.by(() => {
     switch (versioning) {
       case 'Enabled': return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400';
       case 'Suspended': return 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400';
@@ -185,7 +185,7 @@
         <div class="p-4 border-b border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Versioning</span>
-            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium {versioningColor()}">
+            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium {versioningColor}">
               {versioning}
             </span>
           </div>

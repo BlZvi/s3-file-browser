@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Button, Label, Input } from 'flowbite-svelte';
+  import Modal from './Modal.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
 
   let {
@@ -54,8 +54,8 @@
 <Modal title="Create Folder" bind:open size="sm">
   <form onsubmit={handleCreate}>
     <div class="mb-4">
-      <Label for="folderName" class="mb-2">Folder Name</Label>
-      <Input
+      <label for="folderName" class="label">Folder Name</label>
+      <input class="input"
         id="folderName"
         type="text"
         placeholder="new-folder"
@@ -73,12 +73,12 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-end gap-2">
-      <Button color="alternative" onclick={() => { open = false; folderName = ''; error = ''; }}>
+      <button type="button" class="btn btn-alt" onclick={() => { open = false; folderName = ''; error = ''; }}>
         Cancel
-      </Button>
-      <Button onclick={handleCreate} disabled={loading || !folderName.trim()} class="bg-primary-600 hover:bg-primary-700 text-white">
+      </button>
+      <button type="button" class="btn btn-primary" onclick={handleCreate} disabled={loading || !folderName.trim()}>
         {loading ? 'Creating...' : 'Create'}
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

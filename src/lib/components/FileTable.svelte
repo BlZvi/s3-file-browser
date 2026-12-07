@@ -1,13 +1,6 @@
 <script lang="ts">
   import type { S3Object } from '$lib/types';
-  import {
-    FolderSolid,
-    FileSolid,
-    DownloadOutline,
-    TrashBinOutline,
-    ClipboardOutline,
-  } from 'flowbite-svelte-icons';
-  import { Button, Checkbox } from 'flowbite-svelte';
+  import Icon from './Icon.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
 
   let {
@@ -21,7 +14,6 @@
     onnavigate,
     ondownload,
     ondelete,
-    onpresign,
     onselect,
     oncontextmenu,
     onbulkdownload,
@@ -37,7 +29,6 @@
     onnavigate: (prefix: string) => void;
     ondownload: (key: string) => void;
     ondelete: (keys: string[]) => void;
-    onpresign: (key: string) => void;
     onselect?: (obj: S3Object) => void;
     oncontextmenu?: (e: MouseEvent, obj: S3Object) => void;
     onbulkdownload?: (keys: string[]) => void;
@@ -100,19 +91,23 @@
   let sortAsc = $state(true);
   let bodyEl: HTMLDivElement | undefined = $state();
 
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  let highlightSet = $derived(new Set(highlightKeys));
+
   let allSelected = $derived(objects.length > 0 && selectedKeys.size === objects.length);
 
-  let sortedObjects = $derived(() => {
-    const sorted = [...objects].sort((a, b) => {
-      if (a.isFolder && !b.isFolder) return -1;
-      if (!a.isFolder && b.isFolder) return 1;
-      let cmp = 0;
-      if (sortField === 'name') cmp = a.name.localeCompare(b.name);
-      else if (sortField === 'size') cmp = a.size - b.size;
-      else if (sortField === 'lastModified') cmp = (a.lastModified || '').localeCompare(b.lastModified || '');
-      return sortAsc ? cmp : -cmp;
+  let sortedObjects = $derived.by(() => {
+    const dir = sortAsc ? 1 : -1;
+    const field = sortField;
+    return objects.toSorted((a, b) => {
+      if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+      let cmp: number;
+      if (field === 'name') cmp = collator.compare(a.name, b.name);
+      else if (field === 'size') cmp = a.size - b.size;
+      // ISO-8601 strings sort lexicographically
+      else cmp = a.lastModified < b.lastModified ? -1 : a.lastModified > b.lastModified ? 1 : 0;
+      return cmp * dir;
     });
-    return sorted;
   });
 
   // ── Virtual Scroll ──────────────────────────────────────────────────
@@ -124,7 +119,7 @@
   let containerHeight = $state(600); // Default, updated dynamically
   let scrollTop = $state(0);
 
-  let useVirtualScroll = $derived(sortedObjects().length > VIRTUAL_THRESHOLD);
+  let useVirtualScroll = $derived(sortedObjects.length > VIRTUAL_THRESHOLD);
 
   // Virtual scroll calculations
   let virtualStart = $derived(
@@ -134,16 +129,16 @@
   );
   let virtualEnd = $derived(
     useVirtualScroll
-      ? Math.min(sortedObjects().length, virtualStart + Math.ceil(containerHeight / ROW_HEIGHT) + 2 * OVERSCAN)
-      : sortedObjects().length
+      ? Math.min(sortedObjects.length, virtualStart + Math.ceil(containerHeight / ROW_HEIGHT) + 2 * OVERSCAN)
+      : sortedObjects.length
   );
-  let totalHeight = $derived(sortedObjects().length * ROW_HEIGHT);
+  let totalHeight = $derived(sortedObjects.length * ROW_HEIGHT);
   let offsetY = $derived(virtualStart * ROW_HEIGHT);
 
   let visibleObjects = $derived(
     useVirtualScroll
-      ? sortedObjects().slice(virtualStart, virtualEnd)
-      : sortedObjects()
+      ? sortedObjects.slice(virtualStart, virtualEnd)
+      : sortedObjects
   );
 
   function handleVirtualScroll(e: Event) {
@@ -151,7 +146,7 @@
   }
 
   // Reset scroll position when objects change (e.g., navigating to new folder)
-  let prevObjectsRef = $state<S3Object[]>([]);
+  let prevObjectsRef: S3Object[] = [];
   $effect(() => {
     if (objects !== prevObjectsRef) {
       prevObjectsRef = objects;
@@ -181,8 +176,7 @@
   // Scroll focused row into view (non-virtual scroll mode)
   $effect(() => {
     if (!useVirtualScroll && focusedIndex >= 0 && bodyEl) {
-      const rows = bodyEl.querySelectorAll('[data-row]');
-      const row = rows[focusedIndex];
+      const row = bodyEl.children[focusedIndex];
       if (row) {
         row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
@@ -202,29 +196,29 @@
   });
   // ── End Virtual Scroll ──────────────────────────────────────────────
 
-  function getFileIconColor(name: string): string {
-    const ext = name.split('.').pop()?.toLowerCase() || '';
-    const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico'];
-    const docExts = ['pdf', 'doc', 'docx', 'txt', 'rtf', 'odt'];
-    const archiveExts = ['zip', 'tar', 'gz', 'rar', '7z', 'bz2'];
-    const codeExts = ['js', 'ts', 'py', 'go', 'rs', 'java', 'c', 'cpp', 'h', 'css', 'html', 'json', 'xml', 'yaml', 'yml', 'toml', 'svelte', 'vue', 'jsx', 'tsx'];
-    const audioExts = ['mp3', 'wav', 'ogg', 'flac', 'aac', 'm4a'];
-    const videoExts = ['mp4', 'avi', 'mkv', 'mov', 'webm', 'wmv'];
-    const spreadsheetExts = ['xls', 'xlsx', 'csv'];
+  const EXT_COLORS: Record<string, string> = {};
+  for (const [color, exts] of [
+    ['text-pink-500', 'jpg jpeg png gif svg webp bmp ico'],
+    ['text-red-500', 'pdf doc docx txt rtf odt'],
+    ['text-amber-500', 'zip tar gz rar 7z bz2'],
+    ['text-emerald-500', 'js ts py go rs java c cpp h css html json xml yaml yml toml svelte vue jsx tsx'],
+    ['text-purple-500', 'mp3 wav ogg flac aac m4a'],
+    ['text-blue-500', 'mp4 avi mkv mov webm wmv'],
+    ['text-green-500', 'xls xlsx csv'],
+  ]) for (const ext of exts.split(' ')) EXT_COLORS[ext] = color;
 
-    if (imageExts.includes(ext)) return 'text-pink-500';
-    if (docExts.includes(ext)) return 'text-red-500';
-    if (archiveExts.includes(ext)) return 'text-amber-500';
-    if (codeExts.includes(ext)) return 'text-emerald-500';
-    if (audioExts.includes(ext)) return 'text-purple-500';
-    if (videoExts.includes(ext)) return 'text-blue-500';
-    if (spreadsheetExts.includes(ext)) return 'text-green-500';
-    return 'text-gray-400 dark:text-gray-500';
+  function extOf(name: string): string {
+    const dot = name.lastIndexOf('.');
+    return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
+  }
+
+  function getFileIconColor(name: string): string {
+    return EXT_COLORS[extOf(name)] ?? 'text-gray-400 dark:text-gray-500';
   }
 
   function getFileExtension(obj: S3Object): string {
     if (obj.isFolder) return '';
-    const ext = obj.name.split('.').pop()?.toLowerCase() || '';
+    const ext = extOf(obj.name);
     return ext ? `.${ext}` : '';
   }
 
@@ -265,11 +259,13 @@
     return `${(bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0)} ${units[i]}`;
   }
 
+  const dateFmt = new Intl.DateTimeFormat();
+  const dateTimeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' });
+
   function formatDate(iso: string): string {
     if (!iso) return '—';
     const d = new Date(iso);
-    const now = new Date();
-    const diff = now.getTime() - d.getTime();
+    const diff = Date.now() - d.getTime();
     const mins = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
@@ -278,12 +274,12 @@
     if (mins < 60) return `${mins}m ago`;
     if (hours < 24) return `${hours}h ago`;
     if (days < 7) return `${days}d ago`;
-    return d.toLocaleDateString();
+    return dateFmt.format(d);
   }
 
   function formatDateFull(iso: string): string {
     if (!iso) return '';
-    return new Date(iso).toLocaleString();
+    return dateTimeFmt.format(new Date(iso));
   }
 
   function deleteSelected() {
@@ -324,18 +320,6 @@
     return sortAsc ? '↑' : '↓';
   }
 
-  function isSelected(obj: S3Object): boolean {
-    return selectedObject?.key === obj.key;
-  }
-
-  function isHighlighted(obj: S3Object): boolean {
-    return highlightKeys.includes(obj.key);
-  }
-
-  function isFocused(i: number): boolean {
-    return focusedIndex === i;
-  }
-
   const gridCols = 'grid-cols-[40px_minmax(200px,1fr)_100px_140px_80px_100px]';
 </script>
 
@@ -354,18 +338,18 @@
     <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
       {selectedKeys.size} selected
     </span>
-    <Button size="xs" color="light" onclick={downloadSelected}>
-      <DownloadOutline class="mr-1 h-3 w-3" />
+    <button type="button" class="btn btn-xs btn-light" onclick={downloadSelected}>
+      <Icon name="download" class="mr-1 h-3 w-3" />
       Download
-    </Button>
-    <Button size="xs" color="light" onclick={copySelectedURIs}>
-      <ClipboardOutline class="mr-1 h-3 w-3" />
+    </button>
+    <button type="button" class="btn btn-xs btn-light" onclick={copySelectedURIs}>
+      <Icon name="clipboard" class="mr-1 h-3 w-3" />
       Copy URIs
-    </Button>
-    <Button size="xs" color="red" onclick={deleteSelected}>
-      <TrashBinOutline class="mr-1 h-3 w-3" />
+    </button>
+    <button type="button" class="btn btn-xs btn-red" onclick={deleteSelected}>
+      <Icon name="trash" class="mr-1 h-3 w-3" />
       Delete
-    </Button>
+    </button>
     <button
       onclick={() => { selectedKeys = new Set(); }}
       class="ml-auto text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
@@ -375,13 +359,127 @@
   </div>
 {/if}
 
+  {#snippet row(obj: S3Object, index: number)}
+    {@const selected = selectedObject?.key === obj.key}
+    {@const highlighted = highlightSet.has(obj.key)}
+    {@const focused = focusedIndex === index}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+      data-row={obj.key}
+      class="grid {gridCols} px-4 items-center h-10 border-b transition-colors group cursor-pointer select-none
+        {selected
+          ? 'bg-blue-50/80 dark:bg-blue-900/20 border-blue-200/50 dark:border-blue-800/30 relative after:absolute after:left-0 after:top-0 after:bottom-0 after:w-1 after:bg-blue-500'
+          : focused
+            ? 'ring-2 ring-inset ring-blue-400 dark:ring-blue-500 bg-blue-50 dark:bg-blue-900/20 border-gray-100 dark:border-gray-700/30'
+            : 'border-gray-100 dark:border-gray-700/30 hover:bg-gray-50 dark:hover:bg-gray-700/50'}
+        {highlighted ? ' animate-highlight' : ''}"
+      onclick={() => handleRowClick(obj)}
+      ondblclick={() => handleRowDblClick(obj)}
+      onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRowClick(obj); } }}
+      oncontextmenu={(e) => { e.preventDefault(); oncontextmenu?.(e, obj); }}
+      role="row"
+      tabindex="-1"
+    >
+      <!-- Checkbox -->
+      <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+      <div class="flex items-center justify-center" role="presentation" onclick={(e) => e.stopPropagation()}>
+        <input type="checkbox"
+          checked={selectedKeys.has(obj.key)}
+          onchange={() => toggleSelect(obj.key)}
+        />
+      </div>
+
+      <!-- Name -->
+      <div class="flex items-center gap-2.5 text-[13px] font-medium text-gray-900 dark:text-white min-w-0">
+        {#if obj.isFolder}
+          <Icon name="folder" class="h-5 w-5 flex-shrink-0 text-amber-400 group-hover:scale-110 transition-transform duration-150" />
+        {:else}
+          {@const iconColor = getFileIconColor(obj.name)}
+          <Icon name="file" class="h-5 w-5 flex-shrink-0 {iconColor} group-hover:scale-110 transition-transform duration-150" />
+        {/if}
+        {#if editingKey === obj.key}
+          <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+          <div class="flex-1 min-w-0" role="presentation" onclick={(e) => e.stopPropagation()}>
+            <input
+              type="text"
+              class="w-full rounded border border-blue-400 bg-white px-1.5 py-0.5 text-[13px] font-medium text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-blue-500 dark:bg-gray-700 dark:text-white"
+              bind:value={editValue}
+              onkeydown={(e) => handleEditKeydown(e, obj)}
+              onblur={() => confirmRename(obj)}
+              use:autoFocusSelect
+            />
+          </div>
+        {:else if showFullPath && !obj.isFolder}
+          <span class="truncate {selected ? 'text-blue-700 dark:text-blue-300 font-bold' : ''}">
+            <span class="text-gray-400 dark:text-gray-500">{getParentPath(obj.key)}</span><span>{obj.name}</span>
+          </span>
+        {:else if obj.isFolder}
+          <span class="truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-150">{obj.name}</span>
+        {:else}
+          <span class="truncate {selected ? 'text-blue-700 dark:text-blue-300 font-bold' : ''}">{obj.name}</span>
+        {/if}
+        {#if highlighted}
+          <span class="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 px-1 rounded font-bold uppercase tracking-wider animate-pulse">New</span>
+        {/if}
+      </div>
+
+      <!-- Size -->
+      <div class="text-[13px] text-gray-500 dark:text-gray-400 tabular-nums">{formatSize(obj.size)}</div>
+
+      <!-- Last Modified -->
+      <div class="text-[13px] text-gray-500 dark:text-gray-400" title={formatDateFull(obj.lastModified)}>{formatDate(obj.lastModified)}</div>
+
+      <!-- Type -->
+      <div>
+        {#if obj.isFolder}
+          <span class="text-[11px] text-gray-500 dark:text-gray-400">Folder</span>
+        {:else}
+          {@const ext = getFileExtension(obj)}
+          {#if ext}
+            <span class="text-[11px] font-mono bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300">{ext}</span>
+          {:else}
+            <span class="text-[11px] text-gray-500 dark:text-gray-400">file</span>
+          {/if}
+        {/if}
+      </div>
+
+      <!-- Actions -->
+      <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+      <div class="flex items-center justify-end gap-0.5 {selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity duration-150" role="presentation" onclick={(e) => e.stopPropagation()}>
+        {#if !obj.isFolder}
+          <button
+            onclick={() => ondownload(obj.key)}
+            class="rounded p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-all duration-150 active:scale-90"
+            title="Download"
+          >
+            <Icon name="download" class="h-4 w-4" />
+          </button>
+        {/if}
+        <button
+          onclick={() => copyPath(obj.key)}
+          class="rounded p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-700 transition-all duration-150 active:scale-90"
+          title="Copy Path"
+        >
+          <Icon name="clipboard" class="h-4 w-4" />
+        </button>
+        <button
+          onclick={() => ondelete([obj.key])}
+          class="rounded p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all duration-150 active:scale-90"
+          title="Delete"
+        >
+          <Icon name="trash" class="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  {/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <!-- Table Container -->
 <div class="flex-1 flex flex-col border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 overflow-hidden shadow-sm relative focus-within:ring-1 focus-within:ring-blue-500 focus-within:border-blue-500" tabindex="0" role="grid" aria-label="File list">
   <!-- Table Header -->
   <div class="grid {gridCols} bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 px-4 py-2 text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider shrink-0 select-none" role="row">
     <div class="flex items-center justify-center" role="columnheader">
-      <Checkbox checked={allSelected} onchange={toggleSelectAll} />
+      <input type="checkbox" checked={allSelected} onchange={toggleSelectAll} />
     </div>
     <button
       type="button"
@@ -428,9 +526,9 @@
         </div>
       {/each}
     </div>
-  {:else if sortedObjects().length === 0}
+  {:else if sortedObjects.length === 0}
     <div class="flex flex-col items-center justify-center h-full py-20 text-gray-400 dark:text-gray-500">
-      <FolderSolid class="h-16 w-16 mb-3" />
+      <Icon name="folder" class="h-16 w-16 mb-3" />
       <p class="font-semibold text-lg">This folder is empty</p>
       <p class="text-sm mt-1">Drag files here or use the upload button</p>
     </div>
@@ -446,119 +544,7 @@
       <div style="height: {totalHeight}px; position: relative;">
         <div style="position: absolute; top: {offsetY}px; left: 0; right: 0;">
           {#each visibleObjects as obj, i (obj.key)}
-            {@const actualIndex = virtualStart + i}
-            {@const selected = isSelected(obj)}
-            {@const highlighted = isHighlighted(obj)}
-            {@const focused = isFocused(actualIndex)}
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <div
-              data-row={obj.key}
-              class="grid {gridCols} px-4 items-center border-b transition-all duration-150 active:scale-[0.995] group cursor-pointer select-none
-                {selected
-                  ? 'bg-blue-50/80 dark:bg-blue-900/20 border-blue-200/50 dark:border-blue-800/30 relative after:absolute after:left-0 after:top-0 after:bottom-0 after:w-1 after:bg-blue-500'
-                  : focused
-                    ? 'ring-2 ring-inset ring-blue-400 dark:ring-blue-500 bg-blue-50 dark:bg-blue-900/20 border-gray-100 dark:border-gray-700/30'
-                    : 'border-gray-100 dark:border-gray-700/30 hover:bg-gray-50 dark:hover:bg-gray-700/50'}
-                {highlighted ? ' animate-highlight' : ''}"
-              style="height: {ROW_HEIGHT}px;"
-              onclick={() => handleRowClick(obj)}
-              ondblclick={() => handleRowDblClick(obj)}
-              onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRowClick(obj); } }}
-              oncontextmenu={(e) => { e.preventDefault(); oncontextmenu?.(e, obj); }}
-              role="row"
-              tabindex="-1"
-            >
-              <!-- Checkbox -->
-              <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-              <div class="flex items-center justify-center" role="presentation" onclick={(e) => e.stopPropagation()}>
-                <Checkbox
-                  checked={selectedKeys.has(obj.key)}
-                  onchange={() => toggleSelect(obj.key)}
-                />
-              </div>
-
-              <!-- Name -->
-              <div class="flex items-center gap-2.5 text-[13px] font-medium text-gray-900 dark:text-white min-w-0">
-                {#if obj.isFolder}
-                  <FolderSolid class="h-5 w-5 flex-shrink-0 text-amber-400 group-hover:scale-110 transition-transform duration-150" />
-                {:else}
-                  {@const iconColor = getFileIconColor(obj.name)}
-                  <FileSolid class="h-5 w-5 flex-shrink-0 {iconColor} group-hover:scale-110 transition-transform duration-150" />
-                {/if}
-                {#if editingKey === obj.key}
-                  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-                  <div class="flex-1 min-w-0" onclick={(e) => e.stopPropagation()}>
-                    <input
-                      type="text"
-                      class="w-full rounded border border-blue-400 bg-white px-1.5 py-0.5 text-[13px] font-medium text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-blue-500 dark:bg-gray-700 dark:text-white"
-                      bind:value={editValue}
-                      onkeydown={(e) => handleEditKeydown(e, obj)}
-                      onblur={() => confirmRename(obj)}
-                      use:autoFocusSelect
-                    />
-                  </div>
-                {:else if showFullPath && !obj.isFolder}
-                  <span class="truncate {selected ? 'text-blue-700 dark:text-blue-300 font-bold' : ''}">
-                    <span class="text-gray-400 dark:text-gray-500">{getParentPath(obj.key)}</span><span>{obj.name}</span>
-                  </span>
-                {:else if obj.isFolder}
-                  <span class="truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-150">{obj.name}</span>
-                {:else}
-                  <span class="truncate {selected ? 'text-blue-700 dark:text-blue-300 font-bold' : ''}">{obj.name}</span>
-                {/if}
-                {#if highlighted}
-                  <span class="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 px-1 rounded font-bold uppercase tracking-wider animate-pulse">New</span>
-                {/if}
-              </div>
-
-              <!-- Size -->
-              <div class="text-[13px] text-gray-500 dark:text-gray-400 tabular-nums">{formatSize(obj.size)}</div>
-
-              <!-- Last Modified -->
-              <div class="text-[13px] text-gray-500 dark:text-gray-400" title={formatDateFull(obj.lastModified)}>{formatDate(obj.lastModified)}</div>
-
-              <!-- Type -->
-              <div>
-                {#if obj.isFolder}
-                  <span class="text-[11px] text-gray-500 dark:text-gray-400">Folder</span>
-                {:else}
-                  {@const ext = getFileExtension(obj)}
-                  {#if ext}
-                    <span class="text-[11px] font-mono bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300">{ext}</span>
-                  {:else}
-                    <span class="text-[11px] text-gray-500 dark:text-gray-400">file</span>
-                  {/if}
-                {/if}
-              </div>
-
-              <!-- Actions -->
-              <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-              <div class="flex items-center justify-end gap-0.5 {selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity duration-150" role="presentation" onclick={(e) => e.stopPropagation()}>
-                {#if !obj.isFolder}
-                  <button
-                    onclick={() => ondownload(obj.key)}
-                    class="rounded p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-all duration-150 active:scale-90"
-                    title="Download"
-                  >
-                    <DownloadOutline class="h-4 w-4" />
-                  </button>
-                {/if}
-                <button
-                  onclick={() => copyPath(obj.key)}
-                  class="rounded p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-700 transition-all duration-150 active:scale-90"
-                  title="Copy Path"
-                >
-                  <ClipboardOutline class="h-4 w-4" />
-                </button>
-                <button
-                  onclick={() => ondelete([obj.key])}
-                  class="rounded p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all duration-150 active:scale-90"
-                  title="Delete"
-                >
-                  <TrashBinOutline class="h-4 w-4" />
-                </button>
-              </div>
-            </div>
+            {@render row(obj, virtualStart + i)}
           {/each}
         </div>
       </div>
@@ -566,118 +552,8 @@
   {:else}
     <!-- Standard Mode (no virtual scroll) -->
     <div class="flex-1 overflow-y-auto" bind:this={bodyEl}>
-      {#each sortedObjects() as obj, i (obj.key)}
-        {@const selected = isSelected(obj)}
-        {@const highlighted = isHighlighted(obj)}
-        {@const focused = isFocused(i)}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div
-          data-row={obj.key}
-          class="grid {gridCols} px-4 items-center h-10 border-b transition-all duration-150 active:scale-[0.995] group cursor-pointer select-none
-            {selected
-              ? 'bg-blue-50/80 dark:bg-blue-900/20 border-blue-200/50 dark:border-blue-800/30 relative after:absolute after:left-0 after:top-0 after:bottom-0 after:w-1 after:bg-blue-500'
-              : focused
-                ? 'ring-2 ring-inset ring-blue-400 dark:ring-blue-500 bg-blue-50 dark:bg-blue-900/20 border-gray-100 dark:border-gray-700/30'
-                : 'border-gray-100 dark:border-gray-700/30 hover:bg-gray-50 dark:hover:bg-gray-700/50'}
-            {highlighted ? ' animate-highlight' : ''}"
-          onclick={() => handleRowClick(obj)}
-          ondblclick={() => handleRowDblClick(obj)}
-          onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRowClick(obj); } }}
-          oncontextmenu={(e) => { e.preventDefault(); oncontextmenu?.(e, obj); }}
-          role="row"
-          tabindex="-1"
-        >
-          <!-- Checkbox -->
-          <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-          <div class="flex items-center justify-center" role="presentation" onclick={(e) => e.stopPropagation()}>
-            <Checkbox
-              checked={selectedKeys.has(obj.key)}
-              onchange={() => toggleSelect(obj.key)}
-            />
-          </div>
-
-          <!-- Name -->
-          <div class="flex items-center gap-2.5 text-[13px] font-medium text-gray-900 dark:text-white min-w-0">
-            {#if obj.isFolder}
-              <FolderSolid class="h-5 w-5 flex-shrink-0 text-amber-400 group-hover:scale-110 transition-transform duration-150" />
-            {:else}
-              {@const iconColor = getFileIconColor(obj.name)}
-              <FileSolid class="h-5 w-5 flex-shrink-0 {iconColor} group-hover:scale-110 transition-transform duration-150" />
-            {/if}
-            {#if editingKey === obj.key}
-              <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-              <div class="flex-1 min-w-0" onclick={(e) => e.stopPropagation()}>
-                <input
-                  type="text"
-                  class="w-full rounded border border-blue-400 bg-white px-1.5 py-0.5 text-[13px] font-medium text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-blue-500 dark:bg-gray-700 dark:text-white"
-                  bind:value={editValue}
-                  onkeydown={(e) => handleEditKeydown(e, obj)}
-                  onblur={() => confirmRename(obj)}
-                  use:autoFocusSelect
-                />
-              </div>
-            {:else if showFullPath && !obj.isFolder}
-              <span class="truncate {selected ? 'text-blue-700 dark:text-blue-300 font-bold' : ''}">
-                <span class="text-gray-400 dark:text-gray-500">{getParentPath(obj.key)}</span><span>{obj.name}</span>
-              </span>
-            {:else if obj.isFolder}
-              <span class="truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-150">{obj.name}</span>
-            {:else}
-              <span class="truncate {selected ? 'text-blue-700 dark:text-blue-300 font-bold' : ''}">{obj.name}</span>
-            {/if}
-            {#if highlighted}
-              <span class="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 px-1 rounded font-bold uppercase tracking-wider animate-pulse">New</span>
-            {/if}
-          </div>
-
-          <!-- Size -->
-          <div class="text-[13px] text-gray-500 dark:text-gray-400 tabular-nums">{formatSize(obj.size)}</div>
-
-          <!-- Last Modified -->
-          <div class="text-[13px] text-gray-500 dark:text-gray-400" title={formatDateFull(obj.lastModified)}>{formatDate(obj.lastModified)}</div>
-
-          <!-- Type -->
-          <div>
-            {#if obj.isFolder}
-              <span class="text-[11px] text-gray-500 dark:text-gray-400">Folder</span>
-            {:else}
-              {@const ext = getFileExtension(obj)}
-              {#if ext}
-                <span class="text-[11px] font-mono bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300">{ext}</span>
-              {:else}
-                <span class="text-[11px] text-gray-500 dark:text-gray-400">file</span>
-              {/if}
-            {/if}
-          </div>
-
-          <!-- Actions -->
-          <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-          <div class="flex items-center justify-end gap-0.5 {selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity duration-150" role="presentation" onclick={(e) => e.stopPropagation()}>
-            {#if !obj.isFolder}
-              <button
-                onclick={() => ondownload(obj.key)}
-                class="rounded p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-all duration-150 active:scale-90"
-                title="Download"
-              >
-                <DownloadOutline class="h-4 w-4" />
-              </button>
-            {/if}
-            <button
-              onclick={() => copyPath(obj.key)}
-              class="rounded p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-700 transition-all duration-150 active:scale-90"
-              title="Copy Path"
-            >
-              <ClipboardOutline class="h-4 w-4" />
-            </button>
-            <button
-              onclick={() => ondelete([obj.key])}
-              class="rounded p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all duration-150 active:scale-90"
-              title="Delete"
-            >
-              <TrashBinOutline class="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+      {#each sortedObjects as obj, i (obj.key)}
+        {@render row(obj, i)}
       {/each}
     </div>
   {/if}

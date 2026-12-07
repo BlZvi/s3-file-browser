@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Modal, Button } from 'flowbite-svelte';
-  import { ExclamationCircleOutline } from 'flowbite-svelte-icons';
+  import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
 
   let {
     open = $bindable(false),
@@ -32,7 +32,7 @@
 <Modal bind:open size="sm" title="Delete Bucket">
   <div class="text-center">
     <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-      <ExclamationCircleOutline class="h-8 w-8 text-red-500 dark:text-red-400" />
+      <Icon name="exclamation-circle" class="h-8 w-8 text-red-500 dark:text-red-400" />
     </div>
     <h3 class="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
       Delete Bucket
@@ -57,10 +57,10 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-center gap-3">
-      <Button color="alternative" onclick={handleCancel}>Cancel</Button>
-      <Button color="red" onclick={handleConfirm} disabled={!isConfirmed}>
+      <button type="button" class="btn btn-alt" onclick={handleCancel}>Cancel</button>
+      <button type="button" class="btn btn-red" onclick={handleConfirm} disabled={!isConfirmed}>
         Delete Bucket
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

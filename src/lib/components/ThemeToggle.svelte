@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { MoonSolid, SunSolid } from 'flowbite-svelte-icons';
+  import Icon from './Icon.svelte';
 
   let dark = $state(false);
 
@@ -38,8 +38,8 @@
   title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
 >
   {#if dark}
-    <SunSolid class="h-5 w-5" />
+    <Icon name="sun" class="h-5 w-5" />
   {:else}
-    <MoonSolid class="h-5 w-5" />
+    <Icon name="moon" class="h-5 w-5" />
   {/if}
 </button>

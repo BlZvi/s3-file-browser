@@ -29,20 +29,14 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import { flip } from 'svelte/animate';
-  import {
-    CheckCircleSolid,
-    CloseCircleSolid,
-    ExclamationCircleSolid,
-    InfoCircleSolid,
-    CloseOutline,
-  } from 'flowbite-svelte-icons';
+  import Icon from './Icon.svelte';
 
   const icons = {
-    success: CheckCircleSolid,
-    error: CloseCircleSolid,
-    warning: ExclamationCircleSolid,
-    info: InfoCircleSolid,
-  };
+    success: 'check-circle',
+    error: 'close-circle',
+    warning: 'warning-circle',
+    info: 'info-circle',
+  } as const;
 
   const colors = {
     success: 'text-green-500 bg-green-100 dark:bg-green-800 dark:text-green-200',
@@ -62,14 +56,14 @@
       role="alert"
     >
       <div class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg {colors[toast.type]}">
-        <svelte:component this={icons[toast.type]} class="h-5 w-5" />
+        <Icon name={icons[toast.type]} />
       </div>
       <div class="text-sm font-medium text-gray-900 dark:text-white flex-1">{toast.message}</div>
       <button
         onclick={() => removeToast(toast.id)}
         class="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-white"
       >
-        <CloseOutline class="h-4 w-4" />
+        <Icon name="close" class="h-4 w-4" />
       </button>
     </div>
   {/each}

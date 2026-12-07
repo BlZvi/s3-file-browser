@@ -22,7 +22,7 @@
   let lastFetchedKey = $state('');
 
   // Combine versions and delete markers, sorted by lastModified descending
-  let allVersions = $derived(() => {
+  let allVersions = $derived.by(() => {
     const combined = [...versions, ...deleteMarkers];
     combined.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());
     return combined;
@@ -121,13 +121,13 @@
       <div class="text-[11px] text-red-500 dark:text-red-400 py-2 text-center">
         {error}
       </div>
-    {:else if allVersions().length === 0}
+    {:else if allVersions.length === 0}
       <div class="text-[11px] text-gray-400 dark:text-gray-500 italic py-2 text-center">
         No versions available
       </div>
     {:else}
       <div class="border border-gray-200 dark:border-gray-700 rounded flex flex-col divide-y divide-gray-200/50 dark:divide-gray-700/50 max-h-64 overflow-y-auto">
-        {#each allVersions() as version, i}
+        {#each allVersions as version, i}
           <div class="px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
             <!-- Top row: version ID + badges -->
             <div class="flex items-center gap-1.5 mb-1">

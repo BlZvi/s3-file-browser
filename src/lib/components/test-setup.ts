@@ -5,8 +5,7 @@
 
 // Only apply browser mocks when running in a browser-like environment (jsdom)
 if (typeof window !== 'undefined') {
-	// Mock window.matchMedia — required by Flowbite Svelte components
-	// that use Svelte's MediaQuery internally (e.g., NavUl)
+	// Mock window.matchMedia (used by theme detection)
 	if (!window.matchMedia) {
 		Object.defineProperty(window, 'matchMedia', {
 			writable: true,

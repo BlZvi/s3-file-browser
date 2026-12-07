@@ -14,7 +14,7 @@
   } = $props();
 
   // Determine preview type from content type and file extension
-  let previewType = $derived(() => {
+  let previewType = $derived.by(() => {
     const ct = contentType.toLowerCase();
     const ext = (fileName.split('.').pop() || '').toLowerCase();
 
@@ -44,9 +44,9 @@
 </script>
 
 {#if previewUrl}
-  {#if previewType() === 'image'}
+  {#if previewType === 'image'}
     <ImagePreview url={previewUrl} alt={fileName} />
-  {:else if previewType() === 'text'}
+  {:else if previewType === 'text'}
     <TextPreview url={previewUrl} {contentType} />
   {:else}
     <FallbackPreview {contentType} {fileName} />

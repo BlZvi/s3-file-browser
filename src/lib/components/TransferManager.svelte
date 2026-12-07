@@ -12,15 +12,7 @@
     formatTime,
     type Transfer,
   } from '$lib/stores/transfers.svelte';
-  import {
-    ArrowUpOutline,
-    ArrowDownOutline,
-    CloseOutline,
-    ChevronUpOutline,
-    ChevronDownOutline,
-    TrashBinOutline,
-    RefreshOutline,
-  } from 'flowbite-svelte-icons';
+  import Icon from './Icon.svelte';
 
   let activeTab = $state<'active' | 'history'>('active');
 
@@ -115,9 +107,9 @@
     >
       <div class="flex items-center gap-2">
         {#if isExpanded}
-          <ChevronDownOutline class="h-4 w-4" />
+          <Icon name="chevron-down" class="h-4 w-4" />
         {:else}
-          <ChevronUpOutline class="h-4 w-4" />
+          <Icon name="chevron-up" class="h-4 w-4" />
         {/if}
         <span>
           Transfers
@@ -189,9 +181,9 @@
                   <!-- Type icon -->
                   <div class="flex-shrink-0">
                     {#if transfer.type === 'upload'}
-                      <ArrowUpOutline class="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" />
+                      <Icon name="arrow-up" class="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" />
                     {:else}
-                      <ArrowDownOutline class="h-3.5 w-3.5 text-green-500 dark:text-green-400" />
+                      <Icon name="arrow-down" class="h-3.5 w-3.5 text-green-500 dark:text-green-400" />
                     {/if}
                   </div>
 
@@ -237,7 +229,7 @@
                         title="Cancel transfer"
                         type="button"
                       >
-                        <CloseOutline class="h-3.5 w-3.5" />
+                        <Icon name="close" class="h-3.5 w-3.5" />
                       </button>
                     {:else if transfer.status === 'failed'}
                       <button
@@ -245,7 +237,7 @@
                         title="Retry"
                         type="button"
                       >
-                        <RefreshOutline class="h-3.5 w-3.5" />
+                        <Icon name="refresh" class="h-3.5 w-3.5" />
                       </button>
                       <button
                         class="rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
@@ -253,7 +245,7 @@
                         title="Remove"
                         type="button"
                       >
-                        <TrashBinOutline class="h-3.5 w-3.5" />
+                        <Icon name="trash" class="h-3.5 w-3.5" />
                       </button>
                     {:else}
                       <button
@@ -262,7 +254,7 @@
                         title="Remove"
                         type="button"
                       >
-                        <TrashBinOutline class="h-3.5 w-3.5" />
+                        <Icon name="trash" class="h-3.5 w-3.5" />
                       </button>
                     {/if}
                   </div>

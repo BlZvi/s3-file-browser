@@ -30,7 +30,7 @@
   let inputEl: HTMLInputElement | undefined = $state();
 
   /** Derive the current folder name for the search badge */
-  let currentFolderName = $derived(() => {
+  let currentFolderName = $derived.by(() => {
     if (!prefix) return bucket ? bucket + '/' : '/';
     const parts = prefix.split('/').filter(Boolean);
     return parts[parts.length - 1] + '/';
@@ -56,7 +56,7 @@
   let searchPlaceholder = $derived(
     searchMode === 'search'
       ? 'Search recursively...'
-      : `Filter in ${currentFolderName()}...`
+      : `Filter in ${currentFolderName}...`
   );
 
   /** Programmatically focus the search input */
@@ -102,7 +102,7 @@
           <svg class="h-3.5 w-3.5 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2 7.5V18a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-6.5l-2-2.5H4a2 2 0 00-2 2z" />
           </svg>
-          <span class="font-medium text-gray-700 dark:text-gray-200 max-w-[120px] truncate">{currentFolderName()}</span>
+          <span class="font-medium text-gray-700 dark:text-gray-200 max-w-[120px] truncate">{currentFolderName}</span>
         </div>
         <!-- Search icon -->
         <svg class="absolute left-[calc(var(--badge-width,90px)+8px)] h-3.5 w-3.5 text-gray-400 dark:text-gray-500 pointer-events-none hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

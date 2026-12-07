@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DownloadOutline, ClipboardOutline, LinkOutline, TrashBinOutline, EyeOutline, EditOutline, FileCopyOutline, ArrowRightOutline } from 'flowbite-svelte-icons';
+  import Icon from './Icon.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
 
   let {
@@ -81,7 +81,7 @@
         onclick={() => handleAction(() => onpreview(objectKey))}
         role="menuitem"
       >
-        <EyeOutline class="h-4 w-4 text-gray-400" />
+        <Icon name="eye" class="h-4 w-4 text-gray-400" />
         View details
       </button>
 
@@ -90,7 +90,7 @@
         onclick={() => handleAction(() => ondownload(objectKey))}
         role="menuitem"
       >
-        <DownloadOutline class="h-4 w-4 text-gray-400" />
+        <Icon name="download" class="h-4 w-4 text-gray-400" />
         Download
       </button>
     {/if}
@@ -100,7 +100,7 @@
       onclick={copyPath}
       role="menuitem"
     >
-      <ClipboardOutline class="h-4 w-4 text-gray-400" />
+      <Icon name="clipboard" class="h-4 w-4 text-gray-400" />
       Copy path
     </button>
 
@@ -109,7 +109,7 @@
       onclick={() => handleAction(() => onrename?.(objectKey))}
       role="menuitem"
     >
-      <EditOutline class="h-4 w-4 text-gray-400" />
+      <Icon name="edit" class="h-4 w-4 text-gray-400" />
       Rename
     </button>
 
@@ -118,7 +118,7 @@
       onclick={() => handleAction(() => oncopy?.(objectKey))}
       role="menuitem"
     >
-      <FileCopyOutline class="h-4 w-4 text-gray-400" />
+      <Icon name="copy" class="h-4 w-4 text-gray-400" />
       Copy to...
     </button>
 
@@ -127,7 +127,7 @@
       onclick={() => handleAction(() => onmove?.(objectKey))}
       role="menuitem"
     >
-      <ArrowRightOutline class="h-4 w-4 text-gray-400" />
+      <Icon name="arrow-right" class="h-4 w-4 text-gray-400" />
       Move to...
     </button>
 
@@ -137,7 +137,7 @@
         onclick={() => handleAction(() => onshare(objectKey))}
         role="menuitem"
       >
-        <LinkOutline class="h-4 w-4 text-gray-400" />
+        <Icon name="link" class="h-4 w-4 text-gray-400" />
         Share link
       </button>
     {/if}
@@ -149,7 +149,7 @@
       onclick={() => handleAction(() => ondelete([objectKey]))}
       role="menuitem"
     >
-      <TrashBinOutline class="h-4 w-4" />
+      <Icon name="trash" class="h-4 w-4" />
       Delete
     </button>
   </div>

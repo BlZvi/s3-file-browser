@@ -44,7 +44,7 @@
     contentType.includes('json') || url.endsWith('.json')
   );
 
-  let formattedContent = $derived(() => {
+  let formattedContent = $derived.by(() => {
     if (isJson && content) {
       try {
         return JSON.stringify(JSON.parse(content), null, 2);
@@ -70,7 +70,7 @@
     </div>
   {:else}
     <div class="max-h-[300px] overflow-auto">
-      <pre class="p-3 text-xs leading-relaxed font-mono text-gray-800 dark:text-gray-200 whitespace-pre-wrap break-all">{formattedContent()}</pre>
+      <pre class="p-3 text-xs leading-relaxed font-mono text-gray-800 dark:text-gray-200 whitespace-pre-wrap break-all">{formattedContent}</pre>
     </div>
     {#if truncated}
       <div class="border-t border-gray-200 dark:border-gray-700 px-3 py-2 text-center">

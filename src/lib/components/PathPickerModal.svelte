@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Modal, Button, Select } from 'flowbite-svelte';
-  import { FolderSolid, ChevronRightOutline } from 'flowbite-svelte-icons';
+  import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
   import type { BucketInfo } from '$lib/types';
 
   let {
@@ -27,7 +27,7 @@
   let loadingFolders = $state(false);
 
   // Breadcrumb segments
-  let breadcrumbs = $derived(() => {
+  let breadcrumbs = $derived.by(() => {
     if (!selectedPrefix) return [];
     const parts = selectedPrefix.split('/').filter(Boolean);
     return parts.map((part, i) => ({
@@ -108,11 +108,11 @@
       <label for="destBucket" class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
         Destination Bucket
       </label>
-      <Select id="destBucket" value={selectedBucket} onchange={handleBucketChange}>
+      <select class="input" id="destBucket" value={selectedBucket} onchange={handleBucketChange}>
         {#each buckets as bucket}
           <option value={bucket.name}>{bucket.name}</option>
         {/each}
-      </Select>
+      </select>
     </div>
 
     <!-- Breadcrumb navigation -->
@@ -124,8 +124,8 @@
       >
         {selectedBucket}
       </button>
-      <ChevronRightOutline class="h-3 w-3 flex-shrink-0" />
-      {#each breadcrumbs() as crumb}
+      <Icon name="chevron-right" class="h-3 w-3 flex-shrink-0" />
+      {#each breadcrumbs as crumb}
         <button
           type="button"
           class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
@@ -133,7 +133,7 @@
         >
           {crumb.name}
         </button>
-        <ChevronRightOutline class="h-3 w-3 flex-shrink-0" />
+        <Icon name="chevron-right" class="h-3 w-3 flex-shrink-0" />
       {/each}
     </div>
 
@@ -156,7 +156,7 @@
             ondblclick={() => navigateToFolder(folder)}
             onclick={() => navigateToFolder(folder)}
           >
-            <FolderSolid class="h-4 w-4 flex-shrink-0 text-amber-400" />
+            <Icon name="folder" class="h-4 w-4 flex-shrink-0 text-amber-400" />
             <span class="truncate">{getFolderDisplayName(folder)}</span>
           </button>
         {/each}
@@ -174,12 +174,12 @@
 
   {#snippet footer()}
     <div class="flex w-full justify-end gap-2">
-      <Button color="alternative" onclick={() => { open = false; }}>
+      <button type="button" class="btn btn-alt" onclick={() => { open = false; }}>
         Cancel
-      </Button>
-      <Button onclick={handleSelect} disabled={!selectedBucket} class="bg-primary-600 hover:bg-primary-700 text-white">
+      </button>
+      <button type="button" class="btn btn-primary" onclick={handleSelect} disabled={!selectedBucket}>
         {mode === 'copy' ? 'Copy here' : 'Move here'}
-      </Button>
+      </button>
     </div>
   {/snippet}
 </Modal>

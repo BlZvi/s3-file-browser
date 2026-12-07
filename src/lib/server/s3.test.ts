@@ -352,7 +352,7 @@ describe('deleteObject', () => {
 });
 
 describe('deleteObjects', () => {
-	it('deletes multiple objects sequentially', async () => {
+	it('deletes every key', async () => {
 		mockSend.mockResolvedValue({});
 
 		await object.deleteMany(makeClient(), 'bucket', ['file1.txt', 'file2.txt', 'file3.txt']);

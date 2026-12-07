@@ -67,7 +67,25 @@ function getInsecureHandler(): NodeHttpHandler {
 	return insecureHandler;
 }
 
+/**
+ * S3 clients are cached per credential set. Building a client resolves the
+ * whole SDK config chain and opens a fresh socket pool; reusing it keeps
+ * keep-alive connections warm across requests (one TLS handshake, not one per
+ * API call). Bounded so rotating sessions can't grow memory without limit.
+ */
+const MAX_CACHED_CLIENTS = 256;
+const clientCache = new Map<string, S3Client>();
+
 export function createS3Client(credentials: S3Credentials): S3Client {
+	const cacheKey = `${credentials.accessKeyId}\0${credentials.secretAccessKey}\0${credentials.sessionToken ?? ''}\0${credentials.region ?? ''}\0${credentials.endpoint ?? ''}`;
+	const cached = clientCache.get(cacheKey);
+	if (cached) {
+		// Refresh LRU position
+		clientCache.delete(cacheKey);
+		clientCache.set(cacheKey, cached);
+		return cached;
+	}
+
 	const config: Record<string, unknown> = {
 		region: credentials.region || 'us-east-1',
 		credentials: {
@@ -96,7 +114,51 @@ export function createS3Client(credentials: S3Credentials): S3Client {
 		config.requestHandler = getInsecureHandler();
 	}
 
-	return new S3Client(config);
+	const client = new S3Client(config);
+	clientCache.set(cacheKey, client);
+	if (clientCache.size > MAX_CACHED_CLIENTS) {
+		const oldest = clientCache.keys().next().value!;
+		clientCache.get(oldest)?.destroy();
+		clientCache.delete(oldest);
+	}
+	return client;
+}
+
+/**
+ * Per-object operations (delete/copy) run with bounded parallelism. Single
+ * DeleteObject/CopyObject calls work on every S3-compatible backend (unlike
+ * DeleteObjects, which needs Content-MD5 that many backends reject from SDK
+ * v3's default CRC32), and 16-wide parallelism removes the round-trip bottleneck.
+ */
+const BULK_CONCURRENCY = 16;
+
+async function forEachConcurrent<T>(items: T[], fn: (item: T) => Promise<unknown>): Promise<void> {
+	let next = 0;
+	const worker = async () => {
+		while (next < items.length) {
+			await fn(items[next++]);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(BULK_CONCURRENCY, items.length) }, worker));
+}
+
+/** Keys of every object under a prefix, one ListObjectsV2 page at a time. */
+async function* listAllKeys(client: S3Client, bucket: string, prefix: string): AsyncGenerator<string[]> {
+	let continuationToken: string | undefined;
+	do {
+		const response = await client.send(
+			new ListObjectsV2Command({
+				Bucket: bucket,
+				Prefix: prefix,
+				ContinuationToken: continuationToken
+				// No Delimiter — recurse into nested folders
+			})
+		);
+		const keys: string[] = [];
+		for (const obj of response.Contents || []) if (obj.Key) keys.push(obj.Key);
+		yield keys;
+		continuationToken = response.NextContinuationToken;
+	} while (continuationToken);
 }
 
 async function listBuckets(client: S3Client): Promise<BucketInfo[]> {
@@ -183,10 +245,7 @@ async function deleteObjects(
 	bucket: string,
 	keys: string[]
 ): Promise<void> {
-	// Delete one by one (simpler, works with all S3-compatible services)
-	for (const key of keys) {
-		await deleteObject(client, bucket, key);
-	}
+	await forEachConcurrent(keys, (key) => deleteObject(client, bucket, key));
 }
 
 /**
@@ -205,27 +264,10 @@ async function deleteFolder(
 	// (e.g. "docs" must not also match "docs-archive/...").
 	const folderPrefix = prefix.endsWith('/') ? prefix : `${prefix}/`;
 	let deleted = 0;
-	let continuationToken: string | undefined;
-
-	do {
-		const response = await client.send(
-			new ListObjectsV2Command({
-				Bucket: bucket,
-				Prefix: folderPrefix,
-				ContinuationToken: continuationToken
-				// No Delimiter — recurse into nested folders
-			})
-		);
-
-		for (const obj of response.Contents || []) {
-			if (!obj.Key) continue;
-			await deleteObject(client, bucket, obj.Key);
-			deleted++;
-		}
-
-		continuationToken = response.NextContinuationToken;
-	} while (continuationToken);
-
+	for await (const keys of listAllKeys(client, bucket, folderPrefix)) {
+		await deleteObjects(client, bucket, keys);
+		deleted += keys.length;
+	}
 	return { deleted };
 }
 
@@ -331,57 +373,46 @@ async function deleteBucket(client: S3Client, name: string): Promise<void> {
 }
 
 async function getBucketInfo(client: S3Client, name: string): Promise<BucketDetails> {
-	// Get versioning status
-	const versioningResponse = await client.send(
-		new GetBucketVersioningCommand({ Bucket: name })
-	);
-	const versioning: BucketDetails['versioning'] = versioningResponse.Status === 'Enabled'
-		? 'Enabled'
-		: versioningResponse.Status === 'Suspended'
-			? 'Suspended'
-			: 'Disabled';
-
-	// Get tags (may not exist)
-	let tags: Record<string, string> = {};
-	try {
-		const taggingResponse = await client.send(
-			new GetBucketTaggingCommand({ Bucket: name })
-		);
-		for (const tag of taggingResponse.TagSet || []) {
-			if (tag.Key && tag.Value !== undefined) {
-				tags[tag.Key] = tag.Value;
+	// The three lookups are independent — issue them concurrently.
+	const [versioningResponse, tags, objectLocking] = await Promise.all([
+		client.send(new GetBucketVersioningCommand({ Bucket: name })),
+		client.send(new GetBucketTaggingCommand({ Bucket: name })).then(
+			(res) => {
+				const tags: Record<string, string> = {};
+				for (const tag of res?.TagSet || []) {
+					if (tag.Key && tag.Value !== undefined) tags[tag.Key] = tag.Value;
+				}
+				return tags;
+			},
+			(err: any) => {
+				// NoSuchTagSet is expected when no tags are set
+				if (err.name !== 'NoSuchTagSet' && err.Code !== 'NoSuchTagSet') throw err;
+				return {} as Record<string, string>;
 			}
-		}
-	} catch (err: any) {
-		// NoSuchTagSet is expected when no tags are set
-		if (err.name !== 'NoSuchTagSet' && err.Code !== 'NoSuchTagSet') {
-			throw err;
-		}
-	}
+		),
+		client.send(new GetObjectLockConfigurationCommand({ Bucket: name })).then(
+			(res) => res?.ObjectLockConfiguration?.ObjectLockEnabled === 'Enabled',
+			(err: any) => {
+				// ObjectLockConfigurationNotFoundError is expected when not configured
+				if (
+					err.name !== 'ObjectLockConfigurationNotFoundError' &&
+					err.Code !== 'ObjectLockConfigurationNotFoundError'
+				) {
+					throw err;
+				}
+				return false;
+			}
+		)
+	]);
 
-	// Get object lock configuration (may not exist)
-	let objectLocking = false;
-	try {
-		const lockResponse = await client.send(
-			new GetObjectLockConfigurationCommand({ Bucket: name })
-		);
-		objectLocking = lockResponse.ObjectLockConfiguration?.ObjectLockEnabled === 'Enabled';
-	} catch (err: any) {
-		// ObjectLockConfigurationNotFoundError is expected when not configured
-		if (
-			err.name !== 'ObjectLockConfigurationNotFoundError' &&
-			err.Code !== 'ObjectLockConfigurationNotFoundError'
-		) {
-			throw err;
-		}
-	}
+	const versioning: BucketDetails['versioning'] =
+		versioningResponse.Status === 'Enabled'
+			? 'Enabled'
+			: versioningResponse.Status === 'Suspended'
+				? 'Suspended'
+				: 'Disabled';
 
-	return {
-		name,
-		versioning,
-		objectLocking,
-		tags
-	};
+	return { name, versioning, objectLocking, tags };
 }
 
 async function listObjectVersions(
@@ -783,31 +814,13 @@ async function copyFolder(
 	destBucket: string,
 	destPrefix: string
 ): Promise<{ copied: number }> {
-	// List all objects under sourcePrefix (no delimiter = recursive)
 	let copied = 0;
-	let continuationToken: string | undefined;
-
-	do {
-		const response = await client.send(
-			new ListObjectsV2Command({
-				Bucket: sourceBucket,
-				Prefix: sourcePrefix,
-				ContinuationToken: continuationToken
-			})
+	for await (const keys of listAllKeys(client, sourceBucket, sourcePrefix)) {
+		await forEachConcurrent(keys, (key) =>
+			copyObject(client, sourceBucket, key, destBucket, destPrefix + key.slice(sourcePrefix.length))
 		);
-
-		const contents = response.Contents || [];
-		for (const obj of contents) {
-			if (!obj.Key) continue;
-			const relativePath = obj.Key.slice(sourcePrefix.length);
-			const destKey = destPrefix + relativePath;
-			await copyObject(client, sourceBucket, obj.Key, destBucket, destKey);
-			copied++;
-		}
-
-		continuationToken = response.NextContinuationToken;
-	} while (continuationToken);
-
+		copied += keys.length;
+	}
 	return { copied };
 }
 
@@ -829,28 +842,11 @@ async function moveFolder(
 	destBucket: string,
 	destPrefix: string
 ): Promise<{ moved: number }> {
+	// Copy everything first so a failure mid-way never loses source data.
 	const { copied } = await copyFolder(client, sourceBucket, sourcePrefix, destBucket, destPrefix);
-
-	// Delete all source objects
-	let continuationToken: string | undefined;
-	do {
-		const response = await client.send(
-			new ListObjectsV2Command({
-				Bucket: sourceBucket,
-				Prefix: sourcePrefix,
-				ContinuationToken: continuationToken
-			})
-		);
-
-		const contents = response.Contents || [];
-		for (const obj of contents) {
-			if (!obj.Key) continue;
-			await deleteObject(client, sourceBucket, obj.Key);
-		}
-
-		continuationToken = response.NextContinuationToken;
-	} while (continuationToken);
-
+	for await (const keys of listAllKeys(client, sourceBucket, sourcePrefix)) {
+		await deleteObjects(client, sourceBucket, keys);
+	}
 	return { moved: copied };
 }
 

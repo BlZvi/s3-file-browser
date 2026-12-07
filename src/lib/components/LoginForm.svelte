@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Button, Input, Checkbox } from 'flowbite-svelte';
   import Spinner from './Spinner.svelte';
   import { onMount } from 'svelte';
 
@@ -140,15 +139,16 @@
       <p class="mt-0.5 text-[13px] leading-[18px] text-on-surface-variant dark:text-gray-400">Use your organization's single sign-on</p>
     </div>
 
-    <Button
+    <button
+      type="button"
       onclick={handleSSOLogin}
-      class="w-full bg-primary-600 hover:bg-primary-700 focus:ring-primary-300 dark:bg-primary-500 dark:hover:bg-primary-600 dark:focus:ring-primary-800 font-medium text-[14px] h-10 flex items-center justify-center gap-2"
+      class="btn btn-primary w-full h-10 gap-2"
     >
       <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
       </svg>
       Login with SSO
-    </Button>
+    </button>
 
     <!-- Divider -->
     <div class="relative my-5">
@@ -226,25 +226,25 @@
   <form onsubmit={handleSubmit} class="space-y-3.5">
     <div>
       <label for="accessKeyId" class="login-label">Access Key ID</label>
-      <Input
+      <input
         id="accessKeyId"
         type="text"
         placeholder="AKIA..."
         required
         bind:value={accessKeyId}
-        class="login-input {errorType === 'auth' ? 'login-input-error' : ''}"
+        class="input {errorType === 'auth' ? 'login-input-error' : ''}"
       />
     </div>
 
     <div>
       <label for="secretAccessKey" class="login-label">Secret Access Key</label>
-      <Input
+      <input
         id="secretAccessKey"
         type="password"
         placeholder="••••••••••••••••"
         required
         bind:value={secretAccessKey}
-        class="login-input {errorType === 'auth' ? 'login-input-error' : ''}"
+        class="input {errorType === 'auth' ? 'login-input-error' : ''}"
       />
       {#if errorType === 'auth'}
         <p class="mt-1 text-[12px] leading-[16px] text-error dark:text-red-400">Check your access key and secret</p>
@@ -255,12 +255,12 @@
       <label for="endpoint" class="login-label">
         Endpoint URL <span class="normal-case tracking-normal font-normal text-outline-variant dark:text-gray-500">(optional)</span>
       </label>
-      <Input
+      <input
         id="endpoint"
         type="url"
         placeholder="https://s3.example.com"
         bind:value={endpoint}
-        class="login-input {errorType === 'connection' ? 'login-input-error' : ''}"
+        class="input {errorType === 'connection' ? 'login-input-error' : ''}"
       />
       <p class="mt-1 text-[12px] leading-[16px] text-outline dark:text-gray-500">Required for non-AWS S3 (MinIO, Backblaze B2, etc.)</p>
       {#if errorType === 'connection'}
@@ -283,12 +283,12 @@
           <label for="sessionToken" class="login-label">
             Session Token <span class="normal-case tracking-normal font-normal text-outline-variant dark:text-gray-500">(optional)</span>
           </label>
-          <Input
+          <input
             id="sessionToken"
             type="password"
             placeholder="AWS STS session token"
             bind:value={sessionToken}
-            class="login-input"
+            class="input"
           />
           <p class="mt-1 text-[12px] leading-[16px] text-outline dark:text-gray-500">For AWS STS temporary credentials</p>
         </div>
@@ -296,15 +296,15 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <Checkbox bind:checked={rememberEndpoint} />
+      <input type="checkbox" bind:checked={rememberEndpoint} />
       <span class="text-[13px] leading-[18px] text-on-surface-variant dark:text-gray-400">Save endpoint locally</span>
     </div>
 
     <!-- Action buttons -->
     <div class="flex gap-2.5 pt-0.5">
-      <Button
+      <button
         type="submit"
-        class="flex-1 bg-primary-600 hover:bg-primary-700 focus:ring-primary-300 dark:bg-primary-500 dark:hover:bg-primary-600 dark:focus:ring-primary-800 font-medium text-[14px] h-10"
+        class="btn btn-primary flex-1 h-10"
         disabled={loading || testing}
       >
         {#if loading}
@@ -313,11 +313,11 @@
         {:else}
           Connect to Storage
         {/if}
-      </Button>
-      <Button
+      </button>
+      <button
         type="button"
         onclick={handleTest}
-        class="border border-gray-300 dark:border-gray-600 bg-transparent hover:bg-gray-50 dark:hover:bg-gray-700 text-on-surface-variant dark:text-gray-300 font-medium text-[13px] h-10 px-4"
+        class="btn btn-alt h-10"
         disabled={loading || testing}
       >
         {#if testing}
@@ -325,7 +325,7 @@
         {:else}
           Test
         {/if}
-      </Button>
+      </button>
     </div>
 
     <div class="flex items-center justify-center gap-1.5 pt-0.5">
@@ -338,7 +338,7 @@
 </div>
 
 <style>
-  :global(.login-label) {
+  .login-label {
     display: block;
     margin-bottom: 4px;
     font-size: 12px;
@@ -348,23 +348,11 @@
     text-transform: uppercase;
     color: #737686;
   }
-  :global(.dark .login-label) {
+  :global(.dark) .login-label {
     color: #9ca3af;
   }
-  :global(.login-input) {
-    border-radius: 0.5rem !important;
-    transition: border-color 150ms ease, box-shadow 150ms ease;
-  }
-  :global(.login-input:focus) {
-    border-color: #004ac6 !important;
-    box-shadow: 0 0 0 2px rgba(0, 74, 198, 0.12) !important;
-  }
-  :global(.dark .login-input:focus) {
-    border-color: #5c85f5 !important;
-    box-shadow: 0 0 0 2px rgba(92, 133, 245, 0.15) !important;
-  }
   :global(.login-input-error) {
-    border-color: #BA1A1A !important;
+    border-color: #ba1a1a !important;
   }
   :global(.dark .login-input-error) {
     border-color: #f87171 !important;
